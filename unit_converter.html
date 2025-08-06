@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic JS Unit Converter</title>
+    <!-- Embedded Tailwind CSS for offline use -->
+    <style>
+        /* Base styles */
+        body {
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #f0f4f8;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .converter-container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 450px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .input-group label {
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 8px;
+            display: block;
+        }
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 1rem;
+            color: #334155;
+            transition: all 0.2s ease-in-out;
+        }
+        /* Focus styles for inputs/selects */
+        .input-group input:focus, .input-group select:focus {
+            outline: none;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+        }
+        /* Button styles */
+        .convert-button {
+            background-color: #6366f1;
+            color: white;
+            padding: 14px 25px;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out, transform 0.1s ease-in-out;
+            border: none;
+            box-shadow: 0 4px 10px rgba(99, 102, 241, 0.3);
+        }
+        .convert-button:hover {
+            background-color: #4f46e5;
+            transform: translateY(-2px);
+        }
+        .convert-button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 5px rgba(99, 102, 241, 0.3);
+        }
+        /* Result area styles */
+        .result-area {
+            background-color: #e0e7ff;
+            padding: 15px 20px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #4338ca;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            word-break: break-all;
+        }
+        /* Error message styles */
+        .error-message {
+            color: #ef4444;
+            font-size: 0.9rem;
+            text-align: center;
+            margin-top: -10px;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+        }
+        .error-message.show {
+            opacity: 1;
+        }
+        /* Specific Tailwind-like classes used in JS for dynamic elements */
+        .text-2xl { font-size: 1.5rem; } /* 24px */
+        .font-bold { font-weight: 700; }
+        .text-center { text-align: center; }
+        .text-gray-800 { color: #1f2937; } /* A common dark gray */
+    </style>
+</head>
+<body>
+    <!-- This div will be populated by JavaScript -->
+    <div id="app-root" class="converter-container"></div>
+
+    <script>
+        // Function to create an HTML element with classes and properties
+        function createElement(tag, classes = [], attributes = {}) {
+            const element = document.createElement(tag);
+            if (classes.length > 0) {
+                element.classList.add(...classes);
+            }
+            for (const key in attributes) {
+                element.setAttribute(key, attributes[key]);
+            }
+            return element;
+        }
+
+        // Main function to build the UI and add event listeners
+        function buildConverterUI() {
+            const appRoot = document.getElementById('app-root');
+            if (!appRoot) {
+                console.error("App root element not found!");
+                return;
+            }
+
+            // Clear any existing content
+            appRoot.innerHTML = '';
+
+            // Title
+            const title = createElement('h1', ['text-2xl', 'font-bold', 'text-center', 'text-gray-800']);
+            title.textContent = 'Unit Converter 🔄';
+            appRoot.appendChild(title);
+
+            // Input Group: Value to Convert
+            const inputGroupValue = createElement('div', ['input-group']);
+            const labelValue = createElement('label', [], { 'for': 'valueInput' });
+            labelValue.textContent = 'Value to Convert:';
+            const valueInput = createElement('input', ['focus:ring-indigo-500', 'focus:border-indigo-500'], {
+                'type': 'number',
+                'id': 'valueInput',
+                'placeholder': 'e.g., 100'
+            });
+            inputGroupValue.appendChild(labelValue);
+            inputGroupValue.appendChild(valueInput);
+            appRoot.appendChild(inputGroupValue);
+
+            // Input Group: Select Conversion
+            const inputGroupSelect = createElement('div', ['input-group']);
+            const labelSelect = createElement('label', [], { 'for': 'unitSelect' });
+            labelSelect.textContent = 'Select Conversion:';
+            const unitSelect = createElement('select', ['focus:ring-indigo-500', 'focus:border-indigo-500'], { 'id': 'unitSelect' });
+
+            const conversionOptions = [
+                { value: '', text: '-- Choose a conversion --' },
+                { value: 'km_to_mi', text: 'Kilometers (km) to Miles (mi)' },
+                { value: 'mi_to_km', text: 'Miles (mi) to Kilometers (km)' },
+                { value: 'm_to_ft', text: 'Meters (m) to Feet (ft)' },
+                { value: 'ft_to_m', text: 'Feet (ft) to Meters (m)' },
+                { value: 'kph_to_mph', text: 'Kilometers per hour (km/h) to Miles per hour (mph)' },
+                { value: 'mph_to_kph', text: 'Miles per hour (mph) to Kilometers per hour (km/h)' },
+                { value: 'kg_to_lbs', text: 'Kilograms (kg) to Pounds (lbs)' },
+                { value: 'lbs_to_kg', text: 'Pounds (lbs) to Kilograms (kg)' },
+                { value: 'mt_to_st', text: 'Metric Tons (t) to Short Tons (US ton)' },
+                { value: 'st_to_mt', text: 'Short Tons (US ton) to Metric Tons (t)' },
+                { value: 'mt_to_lt', text: 'Metric Tons (t) to Long Tons (UK ton)' },
+                { value: 'lt_to_mt', text: 'Long Tons (UK ton) to Metric Tons (t)' },
+                { value: 'l_to_gal', text: 'Liters (L) to Gallons (gal)' },
+                { value: 'gal_to_l', text: 'Gallons (gal) to Liters (L)' },
+                { value: 'kpa_to_psi', text: 'Kilopascals (kPa) to Pounds per Square Inch (psi)' },
+                { value: 'psi_to_kpa', text: 'Pounds per Square Inch (psi) to Kilopascals (kPa)' },
+                { value: 'c_to_f', text: 'Celsius (°C) to Fahrenheit (°F)' },
+                { value: 'f_to_c', text: 'Fahrenheit (°F) to Celsius (°C)' }
+            ];
+
+            conversionOptions.forEach(optionData => {
+                const option = createElement('option', [], { 'value': optionData.value });
+                option.textContent = optionData.text;
+                unitSelect.appendChild(option);
+            });
+
+            inputGroupSelect.appendChild(labelSelect);
+            inputGroupSelect.appendChild(unitSelect);
+            appRoot.appendChild(inputGroupSelect);
+
+            // Convert Button
+            const convertButton = createElement('button', ['convert-button']);
+            convertButton.textContent = 'Convert';
+            convertButton.addEventListener('click', convertUnit); // Attach event listener
+            appRoot.appendChild(convertButton);
+
+            // Error Message Area
+            const errorMessage = createElement('div', ['error-message'], { 'id': 'errorMessage' });
+            appRoot.appendChild(errorMessage);
+
+            // Result Area
+            const resultDisplay = createElement('div', ['result-area'], { 'id': 'resultDisplay' });
+            resultDisplay.textContent = 'Result will appear here...';
+            appRoot.appendChild(resultDisplay);
+        }
+
+        // Conversion Logic (same as before)
+        function convertUnit() {
+            const valueInput = document.getElementById('valueInput');
+            const unitSelect = document.getElementById('unitSelect');
+            const resultDisplay = document.getElementById('resultDisplay');
+            const errorMessage = document.getElementById('errorMessage');
+
+            const value = parseFloat(valueInput.value);
+            const conversionType = unitSelect.value;
+
+            // Clear previous error and result
+            errorMessage.textContent = '';
+            errorMessage.classList.remove('show');
+            resultDisplay.textContent = 'Result will appear here...';
+            resultDisplay.style.color = '#4338ca'; // Reset result text color
+
+            // Input validation
+            if (isNaN(value) || valueInput.value.trim() === '') {
+                errorMessage.textContent = 'Please enter a valid number.';
+                errorMessage.classList.add('show');
+                resultDisplay.textContent = 'Invalid Input';
+                resultDisplay.style.color = '#ef4444'; // Red for error result
+                return;
+            }
+
+            if (conversionType === '') {
+                errorMessage.textContent = 'Please select a conversion type.';
+                errorMessage.classList.add('show');
+                resultDisplay.textContent = 'Select Type';
+                resultDisplay.style.color = '#ef4444'; // Red for error result
+                return;
+            }
+
+            let result;
+            let unit;
+
+            switch (conversionType) {
+                // Length
+                case 'km_to_mi':
+                    result = value * 0.621371;
+                    unit = 'mi';
+                    break;
+                case 'mi_to_km':
+                    result = value / 0.621371;
+                    unit = 'km';
+                    break;
+                case 'm_to_ft':
+                    result = value * 3.28084;
+                    unit = 'ft';
+                    break;
+                case 'ft_to_m':
+                    result = value / 3.28084;
+                    unit = 'm';
+                    break;
+                // Speed
+                case 'kph_to_mph':
+                    result = value * 0.621371;
+                    unit = 'mph';
+                    break;
+                case 'mph_to_kph':
+                    result = value / 0.621371;
+                    unit = 'km/h';
+                    break;
+                // Mass/Weight
+                case 'kg_to_lbs':
+                    result = value * 2.20462;
+                    unit = 'lbs';
+                    break;
+                case 'lbs_to_kg':
+                    result = value / 2.20462;
+                    unit = 'kg';
+                    break;
+                case 'mt_to_st': // Metric Ton to Short Ton (US)
+                    result = value * 1.10231;
+                    unit = 'US ton';
+                    break;
+                case 'st_to_mt': // Short Ton (US) to Metric Ton
+                    result = value / 1.10231;
+                    unit = 't';
+                    break;
+                case 'mt_to_lt': // Metric Ton to Long Ton (UK)
+                    result = value * 0.984207;
+                    unit = 'UK ton';
+                    break;
+                case 'lt_to_mt': // Long Ton (UK) to Metric Ton
+                    result = value / 0.984207;
+                    unit = 't';
+                    break;
+                // Volume
+                case 'l_to_gal':
+                    result = value * 0.264172;
+                    unit = 'gal';
+                    break;
+                case 'gal_to_l':
+                    result = value / 0.264172;
+                    unit = 'L';
+                    break;
+                // Pressure
+                case 'kpa_to_psi':
+                    result = value * 0.145038;
+                    unit = 'psi';
+                    break;
+                case 'psi_to_kpa':
+                    result = value / 0.145038;
+                    unit = 'kPa';
+                    break;
+                // Temperature
+                case 'c_to_f':
+                    result = (value * 9/5) + 32;
+                    unit = '°F';
+                    break;
+                case 'f_to_c':
+                    result = (value - 32) * 5/9;
+                    unit = '°C';
+                    break;
+                default:
+                    errorMessage.textContent = 'Unknown conversion type.';
+                    errorMessage.classList.add('show');
+                    resultDisplay.textContent = 'Error';
+                    resultDisplay.style.color = '#ef4444'; // Red for error result
+                    return;
+            }
+
+            // Display the result, formatted to 2 decimal places
+            resultDisplay.textContent = `${result.toFixed(2)} ${unit}`;
+        }
+
+        // Call buildConverterUI when the DOM is fully loaded
+        document.addEventListener('DOMContentLoaded', buildConverterUI);
+    </script>
+</body>
+</html>
